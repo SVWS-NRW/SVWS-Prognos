@@ -136,6 +136,8 @@ const ergebnis = berechnePrognose({
 })
 // ergebnis.empfehlung: 'OA' | 'ESA' | 'EESA' | 'MSA' | 'MSA_Q'
 // ergebnis.protokoll: string[]  — Berechnungsprotokoll für Beratungslehrer
+// ergebnis.nachpruefungen: je nicht erreichter Stufe die NP-Fächer (ggf. leer, mit LBNW)
+// ergebnis.nachpruefung: { abschluss, faecher } | null — maßgeblich (nächsthöhere Stufe, ohne LBNW)
 ```
 
 ### EingabeFach-Format (flach, nicht verschachtelt)
@@ -186,7 +188,7 @@ interface EingabeFach {
 ### Tests
 
 ```bash
-npx vitest run   # 7 Testdateien, 140 Tests grün (apoSI20.test.ts: 93)
+npx vitest run   # 7 Testdateien, 146 Tests grün (apoSI20.test.ts: 99)
 ```
 
 `apoSI20.test.ts` liest automatisch alle `.json`/`.JSON`-Dateien aus `test-json/`
@@ -345,7 +347,7 @@ Ansicht startet wieder im aktuellen Abschnitt. Hintergrund: Die Auswahlliste fü
 
 ```bash
 npm run dev          # Vite Dev-Server (mit CORS-Proxy für SVWS)
-npm run test         # Vitest (140 Tests)
+npm run test         # Vitest (146 Tests)
 npx tsc --noEmit     # TypeScript-Check ohne Build
 npm run electron:dev # Electron-App (erfordert vorherigen Build)
 npm run build        # Produktions-Build nach dist/
@@ -371,9 +373,9 @@ npm run build        # Produktions-Build nach dist/
 4. **ZusatzFS**: Nur `istFremdsprache=true && kuerzel≠'E'` gilt als Zusatz-FS.
    Englisch (`E`) ist KEIN ZusatzFS, auch wenn `istFremdsprache=true` gesetzt ist.
 
-5. **MSAQ FLD-NW-Schwelle**: Verwendet **MSA-Niveau-Schwellen** (G≥5), NICHT MSAQ-Schwellen
-   (G≥4). Die Sperre ist ergebnisneutral: In PM2 ist sie toter Code (`FLD_NW_Fach` wird
-   nie belegt), die Fälle scheitern ohnehin an der 2NS/3NS-Prüfung.
+5. **Keine FLD-NW-Sperre in `isMSA`/`isMSAQ`**: In PM2 ist sie toter Code (`FLD_NW_Fach` wird
+   dort nie belegt), die Fälle scheitern ohnehin an der 2NS/3NS-Prüfung. Nicht wieder einbauen:
+   Sie ändert zwar keinen Abschluss, aber die Nachprüfungssuche (Test „2x2NS in FG2“).
 
 6. **MSAQ fg2DefAnz**: Zählt nur `fg2_1NSAnz` (nicht `+ fg2_2NSAnz`), weil 2NS-Fächer
    bereits in 1NS enthalten sind.
@@ -423,7 +425,14 @@ npm run build        # Produktions-Build nach dist/
     (`'2+'`), nie eine Zahl. Nicht direkt vergleichen (`note >= 5`), sondern über `notenWert()`.
     LBNW bleibt eine Zahl ohne Tendenz.
 
-13. **Felder leeren per PATCH**: Der SVWS-Server ändert nur die gesendeten Felder; `null` leert
+13. **Nachprüfungen** (PM2: `CheckNP`, `TesteNachPruefung`): Ob gesucht wird, liefert die
+    jeweilige Prüfung als `checkNP`. Je Kandidat wird die Note um eine Stufe verbessert und die
+    Stufe neu geprüft. Referenz sind die Protokollzeilen in `test-json/` (64 Prüfungen, gleiche
+    Reihenfolge), **nicht** das Feld `npFaecher`. Zwei PM2-Regeln sind übernommen, ändern aber
+    praktisch keine Fächermenge: das NP-Fach zählt nicht als Ausgleich; der umgewandelte
+    FLD-NW-Kurs wird wieder als E 5 geprüft. Quelle: `PrognoseUtils.pas` (nicht im Repo).
+
+14. **Felder leeren per PATCH**: Der SVWS-Server ändert nur die gesendeten Felder; `null` leert
     ein Feld. `null`-Werte daher nie aus dem PATCH-Body filtern, sonst bleiben gelöschte Noten
     (auch LBNW) gespeichert. Bei Noten wird nur `note` bzw. `noteQuartal` gesendet. Geprüft am
     Quellcode des SVWS-Servers (Zweig `dev`: `SchuelerLeistungsdatenMapper.patch`).

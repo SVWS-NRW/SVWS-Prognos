@@ -105,6 +105,17 @@ Der Qualifikationsvermerk berechtigt zum Besuch der gymnasialen Oberstufe.
 
 ---
 
+## Nachprüfungen
+
+Wird ein Abschluss knapp verfehlt, zeigt SVWS-Prognos die Fächer, in denen eine **Nachprüfung** (§ 44 Abs. 2 und 3 APO-SI) ihn ermöglichen kann. Gemeint ist: Verbessert sich die Note in **einem** dieser Fächer um eine Stufe, sind die Bedingungen erfüllt.
+
+- Das **Ergebnisfeld** nennt die Fächer für den nächsthöheren Abschluss. Beispiel: „Nachprüfung für MSA möglich in: BI“ bei der Prognose EESA. Bei „Ohne Abschluss“ ist das der ESA, in Jahrgang 10 der EESA.
+- Das **Berechnungsprotokoll** nennt zu jedem geprüften und nicht erreichten Abschluss die Fächer oder „Keine Nachprüfungsmöglichkeit“.
+- Die Lernbereichsnote Naturwissenschaften (LBNW) kann im Protokoll auftauchen, im Ergebnisfeld nicht, weil sie kein Fach ist.
+- Die Nachprüfungsfächer werden in SVWS nur als Teil des Prognosetextes gespeichert, nicht im Feld für mögliche Nachprüfungsfächer.
+
+---
+
 ## Das Berechnungsprotokoll
 
 Die [Manuelle Prognose](funktionen/manuelle-prognose.md) zeigt neben dem Ergebnis immer ein detailliertes **Berechnungsprotokoll**. Dort sehen Sie Schritt für Schritt, wie die App zur Prognose gelangt ist:

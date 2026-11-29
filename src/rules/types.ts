@@ -17,12 +17,20 @@ export interface RegelwerkInput {
   faecher: EingabeFach[]
 }
 
+export type Nachpruefungsstufe = Exclude<AbschlussTyp, 'OA'>
+
+// Je geprüfter, nicht erreichter Stufe die Fächer, in denen eine Nachprüfung sie ermöglicht (ggf. leer)
+export type Nachpruefungen = Partial<Record<Nachpruefungsstufe, string[]>>
+
 export interface RegelwerkErgebnis {
   empfehlung: AbschlussTyp
   alternativen: AbschlussTyp[]
   hinweise: PrognoseHinweis[]
   vollstaendig: boolean
   protokoll: string[]
+  nachpruefungen: Nachpruefungen
+  // Die maßgebliche Liste (nächsthöhere Stufe, ohne LBNW); null: keine Nachprüfung möglich
+  nachpruefung: { abschluss: Nachpruefungsstufe; faecher: string[] } | null
 }
 
 export type Regelwerk = (input: RegelwerkInput) => RegelwerkErgebnis

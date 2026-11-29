@@ -1,7 +1,7 @@
 // APO-SI20: Ausbildungsordnung Sekundarschule / Gesamtschule, in Kraft seit 2020
-// Referenz: delphiSrc/Shared/PrognoseUtils.pas (tPrognoseBerechnung)
+// Referenz: PrognoseUtils.pas aus PM2 (tPrognoseBerechnung), nicht im Repo
 
-import type { Regelwerk, RegelwerkErgebnis, EingabeFach } from './types'
+import type { Regelwerk, RegelwerkErgebnis, EingabeFach, Nachpruefungen, Nachpruefungsstufe } from './types'
 import type { AbschlussTyp, PrognoseHinweis } from '@/models/PrognoseErgebnis'
 
 const APO20_IGNO = new Set(['LBAL', 'AT', 'AH', 'AW', 'PK'])
@@ -12,6 +12,16 @@ interface FGFach {
   kuerzel: string
   fgNote: number
   fgNiveau: Niveau
+  eKursErsetzt?: boolean  // MSA/MSA-Q: überzähliger E-Kurs, als G-Kurs mit besserer Note gewertet
+}
+
+interface Gruppen {
+  fg1: FGFach[]
+  fg2: FGFach[]
+}
+
+interface EESAFaecher extends Gruppen {
+  alle: FGFach[]  // beide Gruppen in Eingabereihenfolge (Reihenfolge der Nachprüfungsfächer)
 }
 
 function normKuerzel(kuerzel: string): string {
@@ -35,9 +45,10 @@ function countNote(fg: FGFach[], noten: Set<number>, niveau: Niveau | '' = ''): 
 
 // ─── ESA / EESA ────────────────────────────────────────────────────────────
 
-function buildFG_ESA(faecher: EingabeFach[]): { fg1: FGFach[]; fg2: FGFach[] } | null {
+function buildFG_ESA(faecher: EingabeFach[]): EESAFaecher | null {
   const fg1: FGFach[] = []
   const fg2: FGFach[] = []
+  const alle: FGFach[] = []
   const fg1Keys = new Set(['D', 'M'])
 
   for (const f of faecher) {
@@ -50,18 +61,20 @@ function buildFG_ESA(faecher: EingabeFach[]): { fg1: FGFach[]; fg2: FGFach[] } |
     const fgNote = niv === 'E' && f.note > 1 ? f.note - 1 : f.note
     const fach: FGFach = { kuerzel: kz, fgNote, fgNiveau: niv === 'E' ? 'G' : niv }
 
+    alle.push(fach)
     if (fg1Keys.has(kz)) fg1.push(fach)
     else fg2.push(fach)
   }
 
-  return fg1.length > 0 && fg2.length > 0 ? { fg1, fg2 } : null
+  return fg1.length > 0 && fg2.length > 0 ? { fg1, fg2, alle } : null
 }
 
-function buildFG_EESA(faecher: EingabeFach[]): { fg1: FGFach[]; fg2: FGFach[] } | null {
+function buildFG_EESA(faecher: EingabeFach[]): EESAFaecher | null {
   if (!faecher.some(f => normKuerzel(f.kuerzel) === 'LBNW')) return null
 
   const fg1: FGFach[] = []
   const fg2: FGFach[] = []
+  const alle: FGFach[] = []
   const fg1Keys = new Set(['D', 'M', 'LBNW'])
   const eesaIgno = new Set(['BI', 'CH', 'PH'])
 
@@ -75,30 +88,38 @@ function buildFG_EESA(faecher: EingabeFach[]): { fg1: FGFach[]; fg2: FGFach[] } 
     const fgNote = niv === 'E' && f.note > 1 ? f.note - 1 : f.note
     const fach: FGFach = { kuerzel: kz, fgNote, fgNiveau: niv === 'E' ? 'G' : niv }
 
+    alle.push(fach)
     if (fg1Keys.has(kz)) fg1.push(fach)
     else fg2.push(fach)
   }
 
-  return fg1.length > 0 && fg2.length > 0 ? { fg1, fg2 } : null
+  return fg1.length > 0 && fg2.length > 0 ? { fg1, fg2, alle } : null
+}
+
+// Ergebnis einer Prüfung; checkNP (PM2: CheckNP): Nachprüfungsfächer sind zu suchen
+interface Pruefung {
+  passes: boolean
+  checkNP: boolean
 }
 
 // Gemeinsame Prüfung für ESA(Jg.9) und EESA — auf post-FLD-Noten angewendet
-function isEESA(fg1: FGFach[], fg2: FGFach[]): boolean {
+function isEESA(fg1: FGFach[], fg2: FGFach[]): Pruefung {
   const fg1_5 = countNote(fg1, new Set([5]))
   const fg1_6 = countNote(fg1, new Set([6]))
   const fg2_5 = countNote(fg2, new Set([5]))
   const fg2_6 = countNote(fg2, new Set([6]))
   const fg2_56 = fg2_5 + fg2_6
+  const nein = (checkNP: boolean): Pruefung => ({ passes: false, checkNP })
+  const ja: Pruefung = { passes: true, checkNP: false }
 
-  if (fg1_6 >= 1) return false
-  if (fg1_5 > 1) return false
-  if (fg2_6 >= 2) return false
-  if (fg2_6 === 1 && fg2_5 > 1) return false
-  if (fg2_5 > 2) return false
+  if (fg1_6 >= 1) return nein(false)
+  if (fg1_5 > 1) return nein(fg1_5 === 2)
+  if (fg2_6 >= 2) return nein(false)
+  if (fg2_6 === 1 && fg2_5 > 1) return nein(fg2_5 === 2)
+  if (fg2_5 > 2) return nein(fg2_5 === 3)
 
-  if (fg1_5 === 0) return fg2_56 <= 2
-  if (fg1_5 === 1) return fg2_56 <= 1
-  return false
+  if (fg1_5 === 0) return fg2_56 <= 2 ? ja : nein(fg2_5 === 3 || (fg2_5 === 2 && fg2_6 === 1))
+  return fg2_56 <= 1 ? ja : nein(fg2_5 === 2 || (fg2_5 === 1 && fg2_6 === 1))
 }
 
 // ─── MSA / MSAQ Fächergruppen ──────────────────────────────────────────────
@@ -125,8 +146,9 @@ function buildFG_MSA(faecher: EingabeFach[], forMSAQ: boolean): MSAFaecher | nul
   const fg1Keys = new Set(['D', 'E', 'M', 'WPU'])
   const igno = new Set([...APO20_IGNO, 'LBNW'])
 
-  const raw1 = new Map<string, { note: number; niveau: Niveau }>()
-  const raw2 = new Map<string, { note: number; niveau: Niveau }>()
+  type RohNote = { note: number; niveau: Niveau; eKursErsetzt?: boolean }
+  const raw1 = new Map<string, RohNote>()
+  const raw2 = new Map<string, RohNote>()
 
   for (const f of faecher) {
     const kz = normKuerzel(f.kuerzel)
@@ -148,6 +170,7 @@ function buildFG_MSA(faecher: EingabeFach[], forMSAQ: boolean): MSAFaecher | nul
     if (fldEntry && fldEntry.niveau === 'E') {
       fldEntry.note = fldEntry.note > 1 ? fldEntry.note - 1 : 1
       fldEntry.niveau = 'G'
+      fldEntry.eKursErsetzt = true
       remaining--
     }
     // Schritt 2: M aus FG1 konvertieren, wenn noch zu viele E-Kurse
@@ -160,8 +183,8 @@ function buildFG_MSA(faecher: EingabeFach[], forMSAQ: boolean): MSAFaecher | nul
     }
   }
 
-  const makeFach = (kz: string, f: { note: number; niveau: Niveau }): FGFach =>
-    ({ kuerzel: kz, fgNote: f.note, fgNiveau: f.niveau })
+  const makeFach = (kz: string, f: RohNote): FGFach =>
+    ({ kuerzel: kz, fgNote: f.note, fgNiveau: f.niveau, eKursErsetzt: f.eKursErsetzt })
 
   const fg1 = [...raw1.entries()].map(([kz, f]) => makeFach(kz, f))
   const fg2 = [...raw2.entries()].map(([kz, f]) => makeFach(kz, f))
@@ -173,14 +196,7 @@ function buildFG_MSA(faecher: EingabeFach[], forMSAQ: boolean): MSAFaecher | nul
 // ─── IsMSA ─────────────────────────────────────────────────────────────────
 
 function isMSA(f: MSAFaecher): { passes: boolean; checkAusgleich: boolean } {
-  const { fg1, fg2, fldNW } = f
-
-  // FLD-NW 2NS-Defizit → kein MSA möglich (E≥6 oder G>4)
-  if (fldNW) {
-    const fac = fg2.find(f => f.kuerzel === fldNW)
-    if (fac && ((fac.fgNiveau === 'E' && fac.fgNote === 6) || (fac.fgNiveau === 'G' && fac.fgNote > 4)))
-      return { passes: false, checkAusgleich: false }
-  }
+  const { fg1, fg2 } = f
 
   const eAnz = fg1.filter(f => f.fgNiveau === 'E').length + fg2.filter(f => f.fgNiveau === 'E').length
 
@@ -208,20 +224,27 @@ function isMSA(f: MSAFaecher): { passes: boolean; checkAusgleich: boolean } {
 
 // ─── CheckMSAAusgleich ─────────────────────────────────────────────────────
 
-function checkMSAAusgleich(f: MSAFaecher): boolean {
+// npFach: Fach, dessen Nachprüfung getestet wird; es zählt nicht als Ausgleichsfach
+function checkMSAAusgleich(f: MSAFaecher, npFach?: FGFach): Pruefung {
   const { fg1, fg2 } = f
+  // Außer bei Unterschreitungen um 3 (bzw. FG1: 2) Notenstufen kann eine Nachprüfung helfen
+  const ohneNP: Pruefung = { passes: false, checkNP: false }
+  const mitNP: Pruefung = { passes: false, checkNP: true }
+  const ohneNPFach = (fg: FGFach[]) => fg.filter(x => x !== npFach)
 
   // 3NS: G-Kurs note=6 → kein Ausgleich
-  if (countNote(fg1, new Set([6]), 'G') + countNote(fg2, new Set([6]), 'G') > 0) return false
+  if (countNote(fg1, new Set([6]), 'G') + countNote(fg2, new Set([6]), 'G') > 0) return ohneNP
 
   // FG1-Analyse
   const fg1_1NS = countNote(fg1, new Set([5, 6]), 'E') + countNote(fg1, new Set([4, 5, 6]), 'G') + countNote(fg1, new Set([5, 6]), 'X')
   const fg1_2NS = countNote(fg1, new Set([6]), 'E') + countNote(fg1, new Set([5, 6]), 'G') + countNote(fg1, new Set([6]), 'X')
-  if (fg1_1NS > 1 || fg1_2NS > 0) return false
+  if (fg1_1NS > 1) return mitNP
+  if (fg1_2NS > 0) return ohneNP
 
   // FG1-Ausgleiche: E≤3, G≤2, X≤3
-  const fg1Aus = countNote(fg1, new Set([1, 2, 3]), 'E') + countNote(fg1, new Set([1, 2]), 'G') + countNote(fg1, new Set([1, 2, 3]), 'X')
-  if (fg1_1NS === 1 && fg1Aus === 0) return false
+  const fg1AusFaecher = ohneNPFach(fg1)
+  const fg1Aus = countNote(fg1AusFaecher, new Set([1, 2, 3]), 'E') + countNote(fg1AusFaecher, new Set([1, 2]), 'G') + countNote(fg1AusFaecher, new Set([1, 2, 3]), 'X')
+  if (fg1_1NS === 1 && fg1Aus === 0) return mitNP
 
   let fg1Ausgleich = fg1_1NS === 1
 
@@ -238,11 +261,12 @@ function checkMSAAusgleich(f: MSAFaecher): boolean {
   const fg2_X3 = countNote(fg2Rest, new Set([1, 2, 3]), 'X')
   const fehlX3 = Math.max(0, 2 - fg2_X3)
 
-  if (fg2_1NS > 1 || fg2_2NS > 0) return false
-  if (fg2_1NS + fehlX3 > 1) return false
+  if (fg2_1NS > 1 || fg2_2NS > 0) return mitNP
+  if (fg2_1NS + fehlX3 > 1) return mitNP
 
   // FG2-Ausgleiche: alle Note≤2 + überzählige X-Note=3 über den 2 notwendigen
-  const fg2Aus = countNote(fg2Rest, new Set([1, 2]), '') + Math.max(0, countNote(fg2Rest, new Set([3]), 'X') - 2)
+  const fg2AusFaecher = ohneNPFach(fg2Rest)
+  const fg2Aus = countNote(fg2AusFaecher, new Set([1, 2]), '') + Math.max(0, countNote(fg2AusFaecher, new Set([3]), 'X') - 2)
 
   let fg2Ausgleich = false
 
@@ -251,7 +275,7 @@ function checkMSAAusgleich(f: MSAFaecher): boolean {
     const xLe2 = countNote(fg2Rest, new Set([1, 2]), 'X')
     const fldNWAus = countNote(fg2Rest, new Set([1, 2, 3]), 'E') + countNote(fg2Rest, new Set([1, 2]), 'G')
     const fg1Frei = fg1Aus > 0 && !fg1Ausgleich
-    if (xLe2 === 0 && fldNWAus === 0 && !fg1Frei) return false
+    if (xLe2 === 0 && fldNWAus === 0 && !fg1Frei) return mitNP
     if (xLe2 > 0 || fldNWAus > 0) fg2Ausgleich = true
     else fg1Ausgleich = true
   }
@@ -259,26 +283,19 @@ function checkMSAAusgleich(f: MSAFaecher): boolean {
   if (fg2_1NS > 0) {
     if (fg2Aus > 0) fg2Ausgleich = true
     else if (fg1Aus > 0 && !fg1Ausgleich) fg1Ausgleich = true
-    else return false
+    else return mitNP
   }
 
   // XOR: genau eine Gruppe darf ausgleichen (oder keine Defizite)
-  if (fg1Ausgleich && fg2Ausgleich) return false
-  if (fg1_1NS === 0 && fg2_1NS === 0 && fehlX3 === 0) return true
-  return fg1Ausgleich || fg2Ausgleich
+  if (fg1Ausgleich && fg2Ausgleich) return mitNP
+  const passes = (fg1_1NS === 0 && fg2_1NS === 0 && fehlX3 === 0) || fg1Ausgleich || fg2Ausgleich
+  return passes ? { passes, checkNP: false } : mitNP
 }
 
 // ─── IsMSAQ ────────────────────────────────────────────────────────────────
 
-function isMSAQ(f: MSAFaecher): { passes: boolean; checkAusgleich: boolean } {
-  const { fg1, fg2, fldNW } = f
-
-  // FLD-NW: kein MSAQ wenn schweres Defizit auf MSA-Niveau (E=6 oder G≥5)
-  if (fldNW) {
-    const fac = fg2.find(f => f.kuerzel === fldNW)
-    if (fac && ((fac.fgNiveau === 'E' && fac.fgNote === 6) || (fac.fgNiveau === 'G' && fac.fgNote > 4)))
-      return { passes: false, checkAusgleich: false }
-  }
+function isMSAQ(f: MSAFaecher): { passes: boolean; checkAusgleich: boolean; checkNP: boolean } {
+  const { fg1, fg2 } = f
 
   const eAnz = fg1.filter(f => f.fgNiveau === 'E').length + fg2.filter(f => f.fgNiveau === 'E').length
 
@@ -294,54 +311,158 @@ function isMSAQ(f: MSAFaecher): { passes: boolean; checkAusgleich: boolean } {
 
   // Direkter Pass: ≥3 E-Kurse, keine Defizite
   if (eAnz >= 3 && fg1_1NS === 0 && fg2_1NS === 0)
-    return { passes: true, checkAusgleich: false }
+    return { passes: true, checkAusgleich: false, checkNP: false }
 
   // Sofortiger Ausschluss
-  if (fg1_1NS >= 2 || fg1_2NS >= 1 || fg2_2NS >= 2)
-    return { passes: false, checkAusgleich: false }
+  if (fg1_1NS >= 2 || fg1_2NS >= 1 || fg2_2NS >= 2) {
+    const wpu4 = fg1.some(x => x.kuerzel === 'WPU' && x.fgNote === 4)
+    return { passes: false, checkAusgleich: false, checkNP: fg2_2NS === 2 || wpu4 }
+  }
 
-  return { passes: false, checkAusgleich: eAnz >= 3 }
+  return { passes: false, checkAusgleich: eAnz >= 3, checkNP: false }
 }
 
 // ─── CheckMSAQAusgleich ────────────────────────────────────────────────────
 
-function checkMSAQAusgleich(f: MSAFaecher): boolean {
+function checkMSAQAusgleich(f: MSAFaecher, npFach?: FGFach): Pruefung {
   const { fg1, fg2 } = f
+  const ohneNP: Pruefung = { passes: false, checkNP: false }
+  const mitNP: Pruefung = { passes: false, checkNP: true }
+  const ohneNPFach = (fg: FGFach[]) => fg.filter(x => x !== npFach)
 
   // 3NS: E≥6, G≥5, X≥6 → kein Ausgleich
   const def3 = (fg: FGFach[]) =>
     countNote(fg, new Set([6]), 'E') + countNote(fg, new Set([5, 6]), 'G') + countNote(fg, new Set([6]), 'X')
-  if (def3(fg1) + def3(fg2) > 0) return false
+  if (def3(fg1) + def3(fg2) > 0) return ohneNP
 
   // FG1-Analyse (MSAQ: 1NS = E≥4, G≥3, X≥4)
   const fg1_1NS = countNote(fg1, new Set([4, 5, 6]), 'E') + countNote(fg1, new Set([3, 4, 5, 6]), 'G') + countNote(fg1, new Set([4, 5, 6]), 'X')
   const fg1_2NS = countNote(fg1, new Set([5, 6]), 'E') + countNote(fg1, new Set([4, 5, 6]), 'G') + countNote(fg1, new Set([5, 6]), 'X')
-  if (fg1_1NS > 1 || fg1_2NS > 0) return false
+  if (fg1_1NS > 1 || fg1_2NS > 0) return mitNP
 
   // FG1-Ausgleiche: E≤2, G≤1, X≤2
-  let fg1Aus = countNote(fg1, new Set([1, 2]), 'E') + countNote(fg1, new Set([1]), 'G') + countNote(fg1, new Set([1, 2]), 'X')
-  if (fg1_1NS === 1 && fg1Aus === 0) return false
+  const fg1AusFaecher = ohneNPFach(fg1)
+  let fg1Aus = countNote(fg1AusFaecher, new Set([1, 2]), 'E') + countNote(fg1AusFaecher, new Set([1]), 'G') + countNote(fg1AusFaecher, new Set([1, 2]), 'X')
+  // Ohne Ausgleich lohnt die Suche nur, wenn das WP-Fach durch die Nachprüfung 3 erreicht
+  if (fg1_1NS === 1 && fg1Aus === 0) {
+    return { passes: false, checkNP: fg1.some(x => x.kuerzel === 'WPU' && x.fgNote === 4) }
+  }
 
   let fg1Ausgleich = false
   if (fg1_1NS === 1) { fg1Ausgleich = true; fg1Aus-- }
 
   // FG2-Analyse (MSAQ: 1NS = E≥4, G≥3, X≥4)
   const fg2_1NS = countNote(fg2, new Set([4, 5, 6]), 'E') + countNote(fg2, new Set([3, 4, 5, 6]), 'G') + countNote(fg2, new Set([4, 5, 6]), 'X')
-  if (fg2_1NS > 3) return false
+  if (fg2_1NS > 3) return mitNP
 
   // FG2-Ausgleiche: E≤2, G≤1, X≤2
-  const fg2Aus = countNote(fg2, new Set([1, 2]), 'E') + countNote(fg2, new Set([1]), 'G') + countNote(fg2, new Set([1, 2]), 'X')
+  const fg2AusFaecher = ohneNPFach(fg2)
+  const fg2Aus = countNote(fg2AusFaecher, new Set([1, 2]), 'E') + countNote(fg2AusFaecher, new Set([1]), 'G') + countNote(fg2AusFaecher, new Set([1, 2]), 'X')
 
   let fg2Ausgleich = false
   if (fg2_1NS > 0) {
     const totalAus = fg2Aus + fg1Aus
-    if (totalAus < fg2_1NS) return false
+    if (totalAus < fg2_1NS) return mitNP
     fg2Ausgleich = true
   }
 
   // OR-Regel: FG1 und FG2 dürfen unabhängig voneinander ausgleichen
-  if (fg1_1NS === 0 && fg2_1NS === 0) return true
-  return fg1Ausgleich || fg2Ausgleich
+  const passes = (fg1_1NS === 0 && fg2_1NS === 0) || fg1Ausgleich || fg2Ausgleich
+  return { passes, checkNP: false }
+}
+
+// ─── Stufenprüfung mit Ausgleich ───────────────────────────────────────────
+
+interface Stufenpruefung extends Pruefung {
+  direkt: boolean
+  checkAusgleich: boolean
+}
+
+function pruefeMSA(f: MSAFaecher, npFach?: FGFach): Stufenpruefung {
+  const { passes, checkAusgleich } = isMSA(f)
+  if (passes || !checkAusgleich) return { passes, direkt: passes, checkAusgleich, checkNP: false }
+  return { ...checkMSAAusgleich(f, npFach), direkt: false, checkAusgleich }
+}
+
+function pruefeMSAQ(f: MSAFaecher, npFach?: FGFach): Stufenpruefung {
+  const { passes, checkAusgleich, checkNP } = isMSAQ(f)
+  if (passes || !checkAusgleich) return { passes, direkt: passes, checkAusgleich, checkNP }
+  return { ...checkMSAQAusgleich(f, npFach), direkt: false, checkAusgleich }
+}
+
+// ─── Nachprüfungen (§ 44 Abs. 2, 3 APO-SI; PM2: TesteNachPruefung) ─────────
+
+const ZP10_FAECHER = new Set(['D', 'E', 'M'])
+
+// Prüft eine Stufe erneut, nachdem die Note eines Fachs um eine Stufe verbessert wurde
+function mitNachpruefung<T extends Gruppen>(
+  f: T,
+  fach: FGFach,
+  bestanden: (verbessert: T, npFach: FGFach) => boolean,
+): boolean {
+  const npFach = { ...fach, fgNote: fach.fgNote - 1 }
+  const ersetze = (fg: FGFach[]) => fg.map(x => x === fach ? npFach : x)
+  return bestanden({ ...f, fg1: ersetze(f.fg1), fg2: ersetze(f.fg2) }, npFach)
+}
+
+function sucheNachpruefungen<T extends Gruppen>(
+  f: T,
+  kandidaten: FGFach[],
+  bestanden: (verbessert: T, npFach: FGFach) => boolean,
+): string[] {
+  return [...new Set(kandidaten.filter(k => mitNachpruefung(f, k, bestanden)).map(k => k.kuerzel))]
+}
+
+// ESA/EESA: jedes Fach mit der Fachgruppen-Note 5
+function npEESA(f: EESAFaecher, ausgenommen: Set<string> = new Set()): string[] {
+  const kandidaten = f.alle.filter(x => x.fgNote === 5 && !ausgenommen.has(x.kuerzel))
+  return sucheNachpruefungen(f, kandidaten, g => isEESA(g.fg1, g.fg2).passes)
+}
+
+function npMSA(f: MSAFaecher): string[] {
+  const bestanden = (g: MSAFaecher, npFach: FGFach) => pruefeMSA(g, npFach).passes
+
+  // Fehlt eine "3" in den anderen Fächern, kommen nur diese in Frage
+  if (countNote(f.fg2, new Set([1, 2, 3]), 'X') < 2) {
+    return sucheNachpruefungen(f, f.fg2.filter(x => x.fgNiveau === 'X' && x.fgNote === 4), bestanden)
+  }
+
+  // Ein als G-Kurs 4 gewerteter FLD-NW-Kurs wird wieder als E-Kurs 5 geprüft
+  const fg2 = f.fg2.map((x): FGFach =>
+    x.kuerzel === f.fldNW && x.eKursErsetzt && x.fgNote === 4 ? { ...x, fgNote: 5, fgNiveau: 'E' } : x)
+  const kandidaten = [
+    ...f.fg1.filter(x => x.kuerzel === 'WPU' && x.fgNote === 5),
+    ...fg2.filter(x => x.fgNote === 5),
+    ...fg2.filter(x => x.fgNiveau === 'G' && x.fgNote === 4),
+  ]
+  return sucheNachpruefungen({ ...f, fg2 }, kandidaten, bestanden)
+}
+
+// MSA-Q: jedes Fach mit Defizit außer D, E, M; wie PM2 erst E-, dann G-Kurse, dann die übrigen
+function npMSAQ(f: MSAFaecher): string[] {
+  const alle = [...f.fg1, ...f.fg2]
+  const kandidaten = (['E', 'G', 'X'] as const).flatMap(niveau =>
+    alle.filter(x => x.fgNiveau === niveau && msaqDef1(x) && !ZP10_FAECHER.has(x.kuerzel)))
+  return sucheNachpruefungen(f, kandidaten, (g, npFach) => pruefeMSAQ(g, npFach).passes)
+}
+
+// Wie SchILD 3 gelten die Nachprüfungsfächer der nächsthöheren Stufe; die Lernbereichsnote ist kein Fach
+function naechsteNachpruefung(
+  abschluss: AbschlussTyp,
+  jahrgang: string | null,
+  stufen: Nachpruefungen,
+): { abschluss: Nachpruefungsstufe; faecher: string[] } | null {
+  const naechste: Record<AbschlussTyp, Nachpruefungsstufe | null> = {
+    OA: jahrgang === '10' ? 'EESA' : 'ESA',
+    ESA: 'EESA',
+    EESA: 'MSA',
+    MSA: 'MSA_Q',
+    MSA_Q: null,
+  }
+  const ziel = naechste[abschluss]
+  if (!ziel) return null
+  const faecher = (stufen[ziel] ?? []).filter(kz => kz !== 'LBNW')
+  return faecher.length > 0 ? { abschluss: ziel, faecher } : null
 }
 
 // ─── Protokoll-Hilfsfunktionen ─────────────────────────────────────────────
@@ -438,9 +559,17 @@ function berechneApoSI20(
   jahrgang: string | null,
   halbjahr: 1 | 2 | null,
   eingabe: EingabeFach[],
-): { abschluss: AbschlussTyp; protokoll: string[]; hinweise: PrognoseHinweis[] } {
+): { abschluss: AbschlussTyp; protokoll: string[]; hinweise: PrognoseHinweis[]; nachpruefungen: Nachpruefungen } {
   const log: string[] = []
   const L = (s: string) => log.push(s)
+  const nachpruefungen: Nachpruefungen = {}
+  // Nach jeder nicht bestandenen Stufe
+  const merkeNP = (stufe: Nachpruefungsstufe, kuerzel: string[]) => {
+    nachpruefungen[stufe] = kuerzel
+    L(kuerzel.length > 0
+      ? `  Nachprüfungsmöglichkeit in ${kuerzel.join(', ')} (§ 44 Abs. 2, 3 APO-SI)`
+      : '  Keine Nachprüfungsmöglichkeit (§ 44 Abs. 2, 3 APO-SI)')
+  }
 
   const { faecher, hinweise, abbruchAlle, abbruchMSA } = vorpruefung(jahrgang, halbjahr, eingabe)
   if (hinweise.length > 0) {
@@ -476,12 +605,14 @@ function berechneApoSI20(
       const d2 = defStr(esaFG.fg2, esaDef)
       if (d1) L(`  Defizite FG1: ${d1}`)
       if (d2) L(`  Defizite FG2: ${d2}`)
-      if (isEESA(esaFG.fg1, esaFG.fg2)) {
+      const { passes, checkNP } = isEESA(esaFG.fg1, esaFG.fg2)
+      if (passes) {
         esaErreicht = true
         prognose = 'ESA'
         L('  ✓ ESA')
       } else {
         L('  ✗ ESA nicht erreicht')
+        merkeNP('ESA', checkNP ? npEESA(esaFG) : [])
       }
     }
   }
@@ -504,11 +635,14 @@ function berechneApoSI20(
     const d2 = defStr(eesaFG.fg2, esaDef)
     if (d1) L(`  Defizite FG1: ${d1}`)
     if (d2) L(`  Defizite FG2: ${d2}`)
-    if (isEESA(eesaFG.fg1, eesaFG.fg2)) {
+    const { passes, checkNP } = isEESA(eesaFG.fg1, eesaFG.fg2)
+    if (passes) {
       prognose = 'EESA'
       L('  ✓ EESA')
     } else {
       L('  ✗ EESA nicht erreicht')
+      // D, E, M sind Fächer der zentralen Prüfung
+      merkeNP('EESA', checkNP ? npEESA(eesaFG, ZP10_FAECHER) : [])
     }
   }
 
@@ -533,15 +667,13 @@ function berechneApoSI20(
       if (d1) L(`  Defizite FG1: ${d1}`)
       if (d2) L(`  Defizite FG2: ${d2}`)
 
-      const { passes, checkAusgleich } = isMSA(msaF)
-      if (passes) {
+      const msa = pruefeMSA(msaF)
+      if (msa.passes) {
         prognose = 'MSA'
-        L('  ✓ MSA (direkter Pass)')
-      } else if (checkAusgleich && checkMSAAusgleich(msaF)) {
-        prognose = 'MSA'
-        L('  ✓ MSA (mit Ausgleich)')
+        L(msa.direkt ? '  ✓ MSA (direkter Pass)' : '  ✓ MSA (mit Ausgleich)')
       } else {
-        L(checkAusgleich ? '  ✗ MSA: Ausgleich nicht möglich' : '  ✗ MSA: Defizite zu hoch')
+        L(msa.checkAusgleich ? '  ✗ MSA: Ausgleich nicht möglich' : '  ✗ MSA: Defizite zu hoch')
+        merkeNP('MSA', msa.checkNP ? npMSA(msaF) : [])
       }
 
       if (prognose === 'MSA') {
@@ -558,16 +690,19 @@ function berechneApoSI20(
           if (qd2) L(`  Defizite FG2: ${qd2}`)
 
           const eAnzQ = msaqF.fg1.filter(f => f.fgNiveau === 'E').length + msaqF.fg2.filter(f => f.fgNiveau === 'E').length
-          const { passes: qP, checkAusgleich: qA } = isMSAQ(msaqF)
-          if (qP || (qA && checkMSAQAusgleich(msaqF))) {
+          const msaq = pruefeMSAQ(msaqF)
+          if (msaq.passes) {
             prognose = 'MSA_Q'
-            L(qP ? '  ✓ MSA-Q (direkter Pass)' : '  ✓ MSA-Q (mit Ausgleich)')
-          } else if (qA) {
-            L('  ✗ MSA-Q: Ausgleich nicht möglich')
-          } else if (eAnzQ < 3) {
-            L(`  ✗ MSA-Q: Zu wenig E-Kurs-Fächer (${eAnzQ} von 3 benötigt)`)
+            L(msaq.direkt ? '  ✓ MSA-Q (direkter Pass)' : '  ✓ MSA-Q (mit Ausgleich)')
           } else {
-            L('  ✗ MSA-Q: Defizite zu hoch')
+            if (msaq.checkAusgleich) {
+              L('  ✗ MSA-Q: Ausgleich nicht möglich')
+            } else if (eAnzQ < 3) {
+              L(`  ✗ MSA-Q: Zu wenig E-Kurs-Fächer (${eAnzQ} von 3 benötigt)`)
+            } else {
+              L('  ✗ MSA-Q: Defizite zu hoch')
+            }
+            merkeNP('MSA_Q', msaq.checkNP ? npMSAQ(msaqF) : [])
           }
         }
       }
@@ -584,18 +719,20 @@ function berechneApoSI20(
   L('')
   L(`══ Ergebnis: ${prognose} ══`)
 
-  return { abschluss: prognose, protokoll: log, hinweise }
+  return { abschluss: prognose, protokoll: log, hinweise, nachpruefungen }
 }
 
 // ─── Regelwerk-Export ──────────────────────────────────────────────────────
 
 export const apoSI20Regelwerk: Regelwerk = (input): RegelwerkErgebnis => {
-  const { abschluss, protokoll, hinweise } = berechneApoSI20(input.jahrgang, input.halbjahr ?? null, input.faecher)
+  const { abschluss, protokoll, hinweise, nachpruefungen } = berechneApoSI20(input.jahrgang, input.halbjahr ?? null, input.faecher)
   return {
     empfehlung: abschluss,
     alternativen: [],
     hinweise,
     vollstaendig: hinweise.length === 0,
     protokoll,
+    nachpruefungen,
+    nachpruefung: naechsteNachpruefung(abschluss, input.jahrgang, nachpruefungen),
   }
 }

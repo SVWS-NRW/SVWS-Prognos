@@ -162,8 +162,18 @@ Die Konvertierung zwischen PM2-Kürzeln und SchILD-Feldwerten übernimmt
 - Fächer lassen sich per Haken „Ign.“ von der Prognose ausschließen. Auch das wird nicht in SVWS
   gespeichert, sondern im Prognosetext vermerkt („Von der Prognose ausgeschlossen, nicht in SVWS
   gespeichert: ER · WS-3-Werte“) und beim Öffnen über das Fach-Kurs-Kürzel wieder gesetzt.
-- Nicht geschrieben werden `versetzungsvermerk` (eigene Berechnung, folgt später) und
-  `nachpruefungen.moegliche` (Nachprüfungsfächer berechnet die Engine noch nicht).
+- Nicht geschrieben wird `versetzungsvermerk` (eigene Berechnung, folgt später).
+- Nachprüfungsfächer (§ 44 Abs. 2, 3 APO-SI) berechnet die Engine wie PM2 und zeigt sie an
+  (Protokoll, Ergebnisfeld, Gruppenprognose). In SVWS stehen sie nur im Prognosetext:
+  - `nachpruefungen.moegliche` (`MoeglNPFaecher`) wird nicht geschrieben. Der Server liefert das
+    Feld beim Lesen, bietet aber keinen Schreibweg: `AbschlussPatchRequest` kennt es nicht
+    (geprüft am Quellcode, Zweig `dev`, November 2026).
+  - Die Abschlussart `3` („ohne Abschluss mit Nachprüfung“) vergibt Prognos weiterhin nicht. Der
+    Server würde sie annehmen (`idAbschlussart` 0–3). Sinnvoll ist sie erst zusammen mit den
+    Fächern; das ist mit dem Speichern zu entscheiden.
+  - Maßgeblich ist wie in SchILD 3 die Liste der nächsthöheren Stufe (OA: ESA, in Jg. 10 EESA;
+    ESA: EESA; EESA: MSA; MSA: MSA-Q), ohne LBNW (`ergebnis.nachpruefung`). Für ein späteres
+    Speichern müssen die Rechenkürzel (`WPU` …) noch in die Fachkürzel der Schule übersetzt werden.
 - Gelesen werden gespeicherte Abschlüsse über `schildZuAbschluss()`, das auch die
   APO-SI05-Kürzel (`HA`, `HA10`, `FOR`, `FORQ-E`) älterer Daten versteht.
 

@@ -240,6 +240,7 @@
             <div class="result-sub">
               APO-SI20 · Jg. {{ jahrgang ?? '–' }}{{ halbjahr ? `/${halbjahr}. Hj.` : '' }} · {{ notenModus === 'quartal' ? 'Quartalsnoten' : 'Halbjahresnoten' }}
             </div>
+            <div v-if="ergebnis.nachpruefung" class="result-np">{{ nachpruefungText(ergebnis.nachpruefung) }}</div>
           </div>
           <div v-if="ergebnis.hinweise.length > 0" class="result-hinweise">
             <Message
@@ -376,7 +377,7 @@ import {
 import type { NotenModus, PrognoseFach, PrognoseKontext, RohFach } from '@/services/prognoseBerechnung'
 import { toAppError } from '@/services/errorService'
 import { isAxiosError } from 'axios'
-import { ABSCHLUSS_KURZ, APO_SI20_PO, katalogIdZuAbschluss, abschlussZuSchild, abschlussartZuSchild, istAOSF, istApoSI20 } from '@/services/schildAbschluss'
+import { ABSCHLUSS_KURZ, APO_SI20_PO, katalogIdZuAbschluss, abschlussZuSchild, abschlussartZuSchild, istAOSF, istApoSI20, nachpruefungText } from '@/services/schildAbschluss'
 import type { SvwsAbschlussdaten, SvwsLernabschnittsdaten } from '@/models/Lernabschnitt'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { GANZE_NOTEN, NOTEN, mitTendenz, notenWert } from '@/utils/noten'
@@ -1073,6 +1074,7 @@ function abschlussName(a: AbschlussTyp): string {
 .result-badge  { font-size: 1.8rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1; }
 .result-name   { font-size: 0.95rem; font-weight: 600; line-height: 1.3; }
 .result-sub    { font-size: 0.8rem; opacity: 0.65; }
+.result-np     { font-size: 0.85rem; font-weight: 600; }
 
 .result-hinweise {
   display: flex;

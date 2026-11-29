@@ -1,6 +1,6 @@
 import type { AbschlussTyp } from '@/models/PrognoseErgebnis'
 import type { Schulform } from '@/rules/types'
-import { katalogIdZuAbschluss, istAOSF } from '@/services/schildAbschluss'
+import { katalogIdZuAbschluss, istAOSF, nachpruefungText } from '@/services/schildAbschluss'
 import {
   abschlussGeaendert,
   abschlussWirdGespeichert,
@@ -81,6 +81,7 @@ export function bewerteGruppenEintrag(
 
   const hinweise = [
     ...(k.abschlussNichtUnterstuetzt ? ['Abschluss in diesem Jahrgang nicht speicherbar, nur Prognosetext'] : []),
+    ...(ergebnis.nachpruefung ? [nachpruefungText(ergebnis.nachpruefung)!] : []),
     ...ergebnis.hinweise.map(h => h.text),
   ]
   return {

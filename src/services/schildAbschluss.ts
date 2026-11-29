@@ -1,4 +1,5 @@
 import type { AbschlussTyp } from '@/models/PrognoseErgebnis'
+import type { RegelwerkErgebnis } from '@/rules/types'
 
 // Abschluss-Kürzel aus /schild3/pruefungsordnungen/optionen (OP_Krz). GE, SK und PS
 // verwenden alle die Prüfungsordnung GE/APO-SI20/5-10 und damit das Präfix GE/APO-SI20/.
@@ -25,6 +26,10 @@ const KUERZEL_ZU_ABSCHLUSS: Record<string, AbschlussTyp> = {
 
 export const ABSCHLUSS_KURZ: Record<AbschlussTyp, string> = {
   OA: 'OA', ESA: 'ESA', EESA: 'EESA', MSA: 'MSA', MSA_Q: 'MSA-Q',
+}
+
+export function nachpruefungText(np: RegelwerkErgebnis['nachpruefung']): string | null {
+  return np ? `Nachprüfung für ${ABSCHLUSS_KURZ[np.abschluss]} möglich in: ${np.faecher.join(', ')}` : null
 }
 
 // IDs aus dem ASD-Katalog SchulabschlussAllgemeinbildend (data/openAPI/allinone.json), gültig ab

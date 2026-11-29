@@ -129,6 +129,7 @@
             <div class="result-badge">{{ ergebnis.empfehlung }}</div>
             <div class="result-name">{{ abschlussName(ergebnis.empfehlung) }}</div>
             <div class="result-sub">APO-SI20 · Jg. {{ jahrgang ?? '–' }}{{ halbjahr ? `/${halbjahr}. Hj.` : '' }}</div>
+            <div v-if="ergebnis.nachpruefung" class="result-np">{{ nachpruefungText(ergebnis.nachpruefung) }}</div>
           </div>
           <div v-if="ergebnis.hinweise.length > 0" class="result-hinweise">
             <Message
@@ -165,6 +166,7 @@ import InputText from 'primevue/inputtext'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
 import { berechnePrognose } from '@/rules'
+import { nachpruefungText } from '@/services/schildAbschluss'
 import type { AbschlussTyp } from '@/models/PrognoseErgebnis'
 import type { Schulform } from '@/rules/types'
 import ThemeToggle from '@/components/ThemeToggle.vue'
@@ -315,7 +317,7 @@ function exportJson() {
     },
     Prognose: {
       abschluss: res.empfehlung,
-      npFaecher: null,
+      npFaecher: res.nachpruefung?.faecher ?? null,
       log: res.protokoll,
     },
     ESA:   null,
@@ -512,6 +514,7 @@ function abschlussName(a: AbschlussTyp): string {
   line-height: 1.3;
 }
 .result-sub {
+.result-np     { font-size: 0.85rem; font-weight: 600; }
   font-size: 0.8rem;
   opacity: 0.65;
 }
