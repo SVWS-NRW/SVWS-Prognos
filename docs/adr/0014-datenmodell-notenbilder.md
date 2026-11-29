@@ -104,3 +104,4 @@ type AbschlussTyp =
   SVWS-Rohantworten in das interne Modell
 * `models/`-Verzeichnis enthält alle Interfaces
 * Änderungen am Datenmodell erfordern Anpassung der Regelwerke in `rules/`
+* Noten mit Tendenz (`2+`, `3-`) sind in ADR 0020 geregelt

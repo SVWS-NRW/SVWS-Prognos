@@ -77,7 +77,9 @@ Die Tabelle zeigt für jeden Schüler und jede Schülerin:
 
 Ein Klick auf eine Zeile öffnet die Detailansicht für diesen Schüler mit dem vollständigen Notenbild und dem Berechnungsprotokoll.
 
-Noten lassen sich dort auch per Tastatur eingeben: Notenfeld anklicken, Ziffer **1–6** tippen (Entf oder Rücktaste leert das Feld) und mit **Enter** ins Notenfeld darunter springen. So geben Sie alle Noten schnell von oben nach unten ein.
+Noten lassen sich dort auch per Tastatur eingeben: Notenfeld anklicken, Ziffer **1–6** tippen, bei Bedarf danach **+** oder **-** für die Tendenz (Entf oder Rücktaste leert das Feld) und mit **Enter** ins Notenfeld darunter springen. So geben Sie alle Noten schnell von oben nach unten ein.
+
+Tendenznoten (**1+** bis **5-**) werden angezeigt und in SVWS gespeichert. Die **Prognose berücksichtigt die Tendenz nicht**: 3+, 3 und 3- zählen als 3, und auch das Berechnungsprotokoll nennt die Note ohne Tendenz. Für die 6 und die LBNW-Note gibt es keine Tendenz.
 
 ---
 

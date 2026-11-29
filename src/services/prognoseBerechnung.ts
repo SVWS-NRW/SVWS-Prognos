@@ -7,10 +7,11 @@ import {
   loadAbschlussdaten,
   loadKursKuerzel,
   loadSvwsLernabschnittsdaten,
-  parseNoteString,
   patchAbschlussdaten,
   patchLernabschnittsdaten,
 } from '@/services/svwsService'
+import { notenWert, parseNote } from '@/utils/noten'
+import type { Note } from '@/utils/noten'
 import { ordneRechenKuerzelZu } from '@/services/prognoseEingabe'
 import { ABSCHLUSS_KURZ, abschlussZuKatalogId, abschlussartZuSchild, istApoSI20 } from '@/services/schildAbschluss'
 
@@ -24,7 +25,7 @@ export type NotenModus = 'halbjahr' | 'quartal'
 export interface PrognoseFach {
   kuerzel: string
   bezeichnung: string
-  note: number | null
+  note: Note | null
   kursart: Kursart
   istFremdsprache: boolean
   // Manuell von der Prognose ausgeschlossen
@@ -36,8 +37,8 @@ export interface PrognoseFach {
 }
 
 export interface RohFach extends PrognoseFach {
-  noteHalbjahr: number | null
-  noteQuartal: number | null
+  noteHalbjahr: Note | null
+  noteQuartal: Note | null
   svwsId: number
 }
 
@@ -110,8 +111,8 @@ export function baueRohFaecher(
   const rechenKuerzel = ordneRechenKuerzelZu(belegungen.map(({ ld, fach }) => ({ fach, kursart: ld.kursart })))
 
   return belegungen.map(({ ld, fach }, i) => {
-    const noteHj = parseNoteString(ld.note)
-    const noteQ = parseNoteString(ld.noteQuartal)
+    const noteHj = parseNote(ld.note)
+    const noteQ = parseNote(ld.noteQuartal)
     const bezeichnung = fach.bezeichnung ?? ''
     const kurs = ld.kursID !== null ? kurse.get(ld.kursID) : null
     return {
@@ -247,7 +248,7 @@ export function berechne(
   if (valid.length === 0) return null
   const eingabe = valid.map(f => ({
     kuerzel: f.kuerzel,
-    note: f.note as number,
+    note: notenWert(f.note!),
     kursart: f.kursart,
     bezeichnung: f.bezeichnung || undefined,
     istFremdsprache: f.istFremdsprache || undefined,

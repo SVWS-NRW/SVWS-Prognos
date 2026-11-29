@@ -78,7 +78,6 @@
               option-label="label"
               option-value="value"
               size="small"
-              show-clear
               placeholder="–"
               :disabled="istAOSFSchueler || nurAnsehen"
               class="po-select"
@@ -140,13 +139,13 @@
                   <Select
                     :ref="el => setzeNotenfeld(0, el)"
                     :model-value="lbnwNote"
-                    :options="noteOptionen"
+                    :options="lbnwOptionen"
                     option-label="label"
                     option-value="value"
                     size="small"
                     class="w-note"
                     @update:model-value="v => lbnwNote = v ?? null"
-                    @keydown.capture="(e: KeyboardEvent) => onNotenfeldKeydown(e, 0, v => lbnwNote = v)"
+                    @keydown.capture="(e: KeyboardEvent) => onNotenfeldKeydown(e, 0, null, v => lbnwNote = v && notenWert(v))"
                     @hide="onNotenfeldHide(0)"
                   />
                 </td>
@@ -177,7 +176,7 @@
                     @update:model-value="v => faecher[idx].bezeichnung = String(v ?? '')"
                   />
                 </td>
-                <td :class="{ 'note--rot': fach.note != null && fach.note >= 5 }">
+                <td :class="{ 'note--rot': fach.note != null && notenWert(fach.note) >= 5 }">
                   <Select
                     :ref="el => setzeNotenfeld(idx + 1, el)"
                     :model-value="fach.note"
@@ -187,7 +186,7 @@
                     size="small"
                     class="w-note"
                     @update:model-value="v => faecher[idx].note = v ?? null"
-                    @keydown.capture="(e: KeyboardEvent) => onNotenfeldKeydown(e, idx + 1, v => faecher[idx].note = v)"
+                    @keydown.capture="(e: KeyboardEvent) => onNotenfeldKeydown(e, idx + 1, faecher[idx].note, v => faecher[idx].note = v)"
                     @hide="onNotenfeldHide(idx + 1)"
                   />
                 </td>
@@ -380,6 +379,8 @@ import { isAxiosError } from 'axios'
 import { ABSCHLUSS_KURZ, APO_SI20_PO, katalogIdZuAbschluss, abschlussZuSchild, abschlussartZuSchild, istAOSF, istApoSI20 } from '@/services/schildAbschluss'
 import type { SvwsAbschlussdaten, SvwsLernabschnittsdaten } from '@/models/Lernabschnitt'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import { GANZE_NOTEN, NOTEN, mitTendenz, notenWert } from '@/utils/noten'
+import type { Note } from '@/utils/noten'
 
 const route = useRoute()
 const router = useRouter()
@@ -596,18 +597,13 @@ const schulformOptionen = [
 
 const kursartOptionen: Array<'E' | 'G' | 'Sonstige'> = ['E', 'G', 'Sonstige']
 
-const noteOptionen = [
-  { label: '–', value: null },
-  { label: '1', value: 1 },
-  { label: '2', value: 2 },
-  { label: '3', value: 3 },
-  { label: '4', value: 4 },
-  { label: '5', value: 5 },
-  { label: '6', value: 6 },
-]
+const KEINE_NOTE = { label: '–', value: null }
+const noteOptionen = [KEINE_NOTE, ...NOTEN.map(n => ({ label: n, value: n }))]
+// SVWS speichert die LBNW-Note als Zahl, also ohne Tendenz
+const lbnwOptionen = [KEINE_NOTE, ...GANZE_NOTEN.map(n => ({ label: String(n), value: n }))]
 
-// Noteneingabe per Tastatur: Ziffer 1–6 setzt die Note, Entf/Rücktaste leert sie,
-// Enter springt ins Notenfeld darunter. Position 0 = LBNW, danach die Fächer.
+// Noteneingabe per Tastatur: Ziffer 1–6 setzt die Note, danach + oder - die Tendenz,
+// Entf/Rücktaste leert sie, Enter springt ins Notenfeld darunter. Position 0 = LBNW, danach die Fächer.
 type Notenfeld = ComponentPublicInstance & { hide: (isFocus?: boolean) => void }
 const notenfelder: Array<Notenfeld | null> = []
 let springeNachSchliessen: number | null = null
@@ -620,11 +616,18 @@ function notenfeldCombobox(pos: number): HTMLElement | null {
   return notenfelder[pos]?.$el?.querySelector?.('[role="combobox"]') ?? null
 }
 
-function onNotenfeldKeydown(event: KeyboardEvent, pos: number, setze: (note: number | null) => void) {
+function onNotenfeldKeydown(
+  event: KeyboardEvent,
+  pos: number,
+  aktuell: Note | null,
+  setze: (note: Note | null) => void,
+) {
   if (event.ctrlKey || event.metaKey || event.altKey) return
   const offen = notenfeldCombobox(pos)?.getAttribute('aria-expanded') === 'true'
   if (/^[1-6]$/.test(event.key)) {
-    setze(Number(event.key))
+    setze(event.key as Note)
+  } else if (event.key === '+' || event.key === '-') {
+    if (aktuell) setze(mitTendenz(aktuell, event.key))
   } else if (event.key === 'Delete' || event.key === 'Backspace') {
     setze(null)
   } else if (event.key === 'Enter') {
@@ -844,17 +847,8 @@ async function doSpeichern() {
       if (!currentFach) continue
       const originalNote = notenModus.value === 'quartal' ? rohF.noteQuartal : rohF.noteHalbjahr
       if (currentFach.note === originalNote) continue
-      const rawLd = rawLernabschnitt.value.leistungsdaten.find(ld => ld.id === rohF.svwsId)
-      if (!rawLd) continue
       const noteField = notenModus.value === 'quartal' ? 'noteQuartal' : 'note'
-      const noteStr = currentFach.note !== null ? String(currentFach.note) : null
-      // kursID nur zur Anzeige geladen, nicht zurückschreiben
-      const { kursID: _kursID, ...ldOhneKurs } = rawLd
-      const patchBody = Object.fromEntries(
-        Object.entries({ ...ldOhneKurs, [noteField]: noteStr } as Record<string, unknown>)
-          .filter(([, v]) => v !== null)
-      )
-      await patchLeistungsdaten(rawLd.id, patchBody)
+      await patchLeistungsdaten(rohF.svwsId, { [noteField]: currentFach.note })
     }
 
     await laden(undefined, true)
@@ -1022,8 +1016,8 @@ function abschlussName(a: AbschlussTyp): string {
 .w-kuerzel  { width: 4rem; }
 .w-fachkuerzel { width: 7rem; text-overflow: ellipsis; }
 .w-bez      { width: 100%; min-width: 6rem; }
-.w-note     { width: 4rem; }
-/* Bei 4rem bleiben neben Pfeil und Innenabstand nur 2px für die Note; Chromium kürzt sie dann zu "5…" */
+.w-note     { width: 4.5rem; }
+/* Auch bei 4.5rem bleiben neben Pfeil und Innenabstand nur 2px für die Note; Chromium kürzt sie dann zu "5…" */
 .w-note :deep(.p-select-label) { padding-inline-end: 0; }
 .w-kursart  { width: 7rem; }
 

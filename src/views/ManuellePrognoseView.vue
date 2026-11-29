@@ -84,7 +84,7 @@
                 <td>
                   <Select
                     :model-value="fach.note"
-                    :options="noteOptionen"
+                    :options="fach.kuerzel === 'LBNW' ? lbnwOptionen : noteOptionen"
                     option-label="label"
                     option-value="value"
                     size="small"
@@ -168,6 +168,8 @@ import { berechnePrognose } from '@/rules'
 import type { AbschlussTyp } from '@/models/PrognoseErgebnis'
 import type { Schulform } from '@/rules/types'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import { GANZE_NOTEN, NOTEN, notenWert, parseNote } from '@/utils/noten'
+import type { Note } from '@/utils/noten'
 
 const router = useRouter()
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -175,7 +177,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 interface FormFach {
   kuerzel: string
   bezeichnung: string
-  note: number | null
+  note: Note | null
   kursart: 'E' | 'G' | 'Sonstige'
   istFremdsprache: boolean
 }
@@ -233,15 +235,10 @@ const schulformOptionen = [
 
 const kursartOptionen: Array<'E' | 'G' | 'Sonstige'> = ['E', 'G', 'Sonstige']
 
-const noteOptionen = [
-  { label: '–', value: null },
-  { label: '1', value: 1 },
-  { label: '2', value: 2 },
-  { label: '3', value: 3 },
-  { label: '4', value: 4 },
-  { label: '5', value: 5 },
-  { label: '6', value: 6 },
-]
+const KEINE_NOTE = { label: '–', value: null }
+const noteOptionen = [KEINE_NOTE, ...NOTEN.map(n => ({ label: n, value: n }))]
+// Wie in SVWS hat die LBNW-Note keine Tendenz
+const lbnwOptionen = [KEINE_NOTE, ...GANZE_NOTEN.map(n => ({ label: String(n), value: String(n) }))]
 
 const ergebnis = computed(() => {
   const valid = faecher.value.filter(f => f.kuerzel.trim() !== '' && f.note !== null)
@@ -252,7 +249,7 @@ const ergebnis = computed(() => {
     schulform: schulform.value,
     faecher: valid.map(f => ({
       kuerzel: f.kuerzel,
-      note: f.note as number,
+      note: notenWert(f.note!),
       kursart: f.kursart,
       bezeichnung: f.bezeichnung || undefined,
       istFremdsprache: f.istFremdsprache || undefined,
@@ -279,7 +276,7 @@ function handleImport(event: Event) {
           .map((f: any) => ({
             kuerzel: String(f.kuerzel ?? '').toUpperCase(),
             bezeichnung: String(f.bezeichnung ?? ''),
-            note: Number(f.note ?? 3),
+            note: parseNote(String(f.note ?? 3)),
             kursart: (['E', 'G', 'Sonstige'].includes(f.kursart) ? f.kursart : 'Sonstige') as 'E' | 'G' | 'Sonstige',
             istFremdsprache: Boolean(f.istFremdsprache ?? false),
           }))
@@ -308,7 +305,7 @@ function exportJson() {
       faecher: valid.map(f => {
         const obj: Record<string, unknown> = {
           kuerzel: f.kuerzel,
-          note: f.note,
+          note: notenWert(f.note!),
           kursart: f.kursart,
           bezeichnung: f.bezeichnung || f.kuerzel,
         }
@@ -446,8 +443,8 @@ function abschlussName(a: AbschlussTyp): string {
 
 .w-kuerzel { width: 5rem; }
 .w-bez     { width: 100%; min-width: 6rem; }
-.w-note    { width: 4rem; }
-/* Bei 4rem bleiben neben Pfeil und Innenabstand nur 2px für die Note; Chromium kürzt sie dann zu "5…" */
+.w-note    { width: 4.5rem; }
+/* Auch bei 4.5rem bleiben neben Pfeil und Innenabstand nur 2px für die Note; Chromium kürzt sie dann zu "5…" */
 .w-note :deep(.p-select-label) { padding-inline-end: 0; }
 .w-kursart { width: 7rem; }
 

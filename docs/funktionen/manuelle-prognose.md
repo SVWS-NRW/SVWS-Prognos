@@ -88,7 +88,7 @@ Klicken Sie auf **„+ Fach hinzufügen"**, um eine neue Zeile in der Tabelle zu
 |---|---|---|
 | **Kürzel** | Fachkürzel laut SVWS (Großbuchstaben) | `D`, `M`, `E`, `BI`, `WP1` |
 | **Bezeichnung** | Optionaler Klartextname | `Deutsch`, `Mathematik` |
-| **Note** | Schulnote 1–6 | `3` |
+| **Note** | Schulnote 1–6, auch mit Tendenz (nicht bei LBNW und 6). Die Prognose rechnet ohne Tendenz: 3+, 3 und 3- zählen als 3. Ein exportierter Testfall enthält die Noten ohne Tendenz | `3-` |
 | **Kursart** | Kurstyp des Faches | E-Kurs, G-Kurs oder Sonstige |
 | **FS** | Fremdsprache (Häkchen) | Für Zusatzfremdsprachen wie Französisch, Spanisch |
 

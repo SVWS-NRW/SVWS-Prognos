@@ -96,6 +96,22 @@ describe('Fachreihenfolge', () => {
   })
 })
 
+describe('Tendenznoten', () => {
+  const noten = ['2+', '3-', '4-', '4+', '5+', '5-']
+  const mit = LEISTUNGEN.map((l, i) => ({ ...l, note: noten[i % noten.length], noteQuartal: noten[i % noten.length] }))
+  const ohne = mit.map(l => ({ ...l, note: l.note![0], noteQuartal: l.noteQuartal![0] }))
+
+  it('bleiben bei den Fächern erhalten', () => {
+    const roh = baueRohFaecher(lernabschnitt(mit), faecherMap, KURSE)
+    expect(roh.map(f => f.noteHalbjahr)).toEqual(mit.map(l => l.note))
+    expect(faecherOhneAnnahmen(roh, 'quartal').map(f => f.note).sort()).toEqual(mit.map(l => l.noteQuartal).sort())
+  })
+
+  it('ändern weder Prognose noch Prognosetext', () => {
+    expect(textFuer(mit)).toBe(textFuer(ohne))
+  })
+})
+
 describe('Fach-Kurs-Kürzel und Rechenkürzel', () => {
   it('unterscheidet gleiche Fächer über den Kurs', () => {
     const roh = baueRohFaecher(lernabschnitt(LEISTUNGEN), faecherMap, KURSE)

@@ -59,6 +59,8 @@ src/
 │       └── GruppenprognoseDialog.vue  # Modal der Schülerliste: Optionen, Fortschritt, Ergebnisliste
 ├── composables/
 │   └── useTheme.ts          # Theme-State (preference: Ref<'system'|'light'|'dark'>)
+├── utils/
+│   └── noten.ts             # Notenkürzel mit Tendenz: parseNote(), notenWert() (+ Test, ADR 0020)
 ├── models/                  # Reine TypeScript-Interfaces, kein State
 │   ├── AppError.ts
 │   ├── Fach.ts              # FachDaten (id, kuerzel, kuerzelStatistik, istFremdsprache)
@@ -184,7 +186,7 @@ interface EingabeFach {
 ### Tests
 
 ```bash
-npx vitest run   # 5 Testdateien, 131 Tests grün (davon 78 APO-SI20-Fälle)
+npx vitest run   # 7 Testdateien, 140 Tests grün (apoSI20.test.ts: 93)
 ```
 
 `apoSI20.test.ts` liest automatisch alle `.json`/`.JSON`-Dateien aus `test-json/`
@@ -343,7 +345,7 @@ Ansicht startet wieder im aktuellen Abschnitt. Hintergrund: Die Auswahlliste fü
 
 ```bash
 npm run dev          # Vite Dev-Server (mit CORS-Proxy für SVWS)
-npm run test         # Vitest (131 Tests, davon 78 APO-SI20-Fälle)
+npm run test         # Vitest (140 Tests)
 npx tsc --noEmit     # TypeScript-Check ohne Build
 npm run electron:dev # Electron-App (erfordert vorherigen Build)
 npm run build        # Produktions-Build nach dist/
@@ -416,3 +418,12 @@ npm run build        # Produktions-Build nach dist/
     abweichenden Prognosetext meldet. Noten werden nie geändert, „Ist Prognose“ nach
     `standardIstPrognose()`, Prüfungsordnung APO-SI20. Übersprungen: AOSF, ohne Noten, Jg. 8 mit
     Quartal, endgültiger Abschluss (außer Option „überschreiben“). Gespeichert wird nur bei Änderung.
+
+12. **Tendenznoten** (ADR 0020): Bis zur Engine ist eine Note das SVWS-Kürzel als String
+    (`'2+'`), nie eine Zahl. Nicht direkt vergleichen (`note >= 5`), sondern über `notenWert()`.
+    LBNW bleibt eine Zahl ohne Tendenz.
+
+13. **Felder leeren per PATCH**: Der SVWS-Server ändert nur die gesendeten Felder; `null` leert
+    ein Feld. `null`-Werte daher nie aus dem PATCH-Body filtern, sonst bleiben gelöschte Noten
+    (auch LBNW) gespeichert. Bei Noten wird nur `note` bzw. `noteQuartal` gesendet. Geprüft am
+    Quellcode des SVWS-Servers (Zweig `dev`: `SchuelerLeistungsdatenMapper.patch`).

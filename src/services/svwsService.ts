@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios'
 import { getApiClient } from './apiClient'
 import type { Schulstammdaten, SvwsSchuelerListeEintrag, SvwsKlasse, Klasse, Schueler } from '@/models/Schueler'
 import type { NotenbildSchueler } from '@/models/Lernabschnitt'
-import type { SvwsAbschlussdaten, SvwsLernabschnittsdaten } from '@/models/Lernabschnitt'
+import type { SvwsAbschlussdaten, SvwsLeistungsdaten, SvwsLernabschnittsdaten } from '@/models/Lernabschnitt'
 import type { GEAbschlussFaecher } from '@/models/GEAbschluss'
 import type { FachDaten } from '@/models/Fach'
 
@@ -174,12 +174,12 @@ export async function loadPruefungsordnungen(schulformKuerzel: string): Promise<
   }
 }
 
+// Der Server ändert nur die gesendeten Felder; null leert ein Feld, daher nicht herausfiltern
 export async function patchLernabschnittsdaten(
   id: number,
   felder: Record<string, unknown>,
 ): Promise<void> {
-  const body = Object.fromEntries(Object.entries(felder).filter(([, v]) => v !== null && v !== undefined))
-  await getApiClient().patch(`/schueler/lernabschnittsdaten/${id}`, body)
+  await getApiClient().patch(`/schueler/lernabschnittsdaten/${id}`, felder)
 }
 
 function mapAbschlussdaten(data: any): SvwsAbschlussdaten {
@@ -231,21 +231,13 @@ export async function loadKursKuerzel(idKurs: number): Promise<string | null> {
 
 export async function patchLeistungsdaten(
   id: number,
-  data: Record<string, unknown>,
+  felder: Partial<Pick<SvwsLeistungsdaten, 'note' | 'noteQuartal'>>,
 ): Promise<void> {
-  const body = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== null))
-  await getApiClient().patch(`/schueler/leistungsdaten/${id}`, body)
+  await getApiClient().patch(`/schueler/leistungsdaten/${id}`, felder)
 }
 
 export async function deleteLeistungsdaten(id: number): Promise<void> {
   await getApiClient().delete(`/schueler/leistungsdaten/${id}`)
-}
-
-export function parseNoteString(noteStr: string | null | undefined): number | null {
-  if (!noteStr) return null
-  const ersteZiffer = parseInt(noteStr.trim()[0], 10)
-  if (ersteZiffer >= 1 && ersteZiffer <= 6) return ersteZiffer
-  return null
 }
 
 // Legacy: bisher ungenutzte Funktionen, behalten für NotenbildView
