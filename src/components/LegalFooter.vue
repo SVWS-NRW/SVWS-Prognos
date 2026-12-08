@@ -2,7 +2,7 @@
   <section class="impressum-section">
     <a
       class="impressum-link"
-      href="https://doku.svws-nrw.de/svws_module/svws_prognos/"
+      href="https://doku.svws-nrw.de/svws-module/svws-prognos/"
       target="_blank"
       rel="noopener noreferrer"
     >Hilfe</a>
