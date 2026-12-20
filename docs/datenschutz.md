@@ -17,9 +17,13 @@ Benutzername und Passwort werden ausschließlich temporär im Arbeitsspeicher ge
 
 ## 3. Schutz der Schülerdaten
 
-- SVWS-Prognos liest Noten- und Schülerdaten aus dem SVWS-Server — es werden in der aktuellen Version **keine** Daten zurückgeschrieben.
-- Alle geladenen Daten verbleiben ausschließlich im Arbeitsspeicher Ihres Geräts.
-- Nach dem Schließen der App gehen alle geladenen Daten unwiderruflich verloren.
+- SVWS-Prognos liest Noten- und Schülerdaten aus dem SVWS-Server.
+- Zurückgeschrieben wird **nur auf Ihre ausdrückliche Aktion** („Speichern“) und ausschließlich zum SVWS-Server Ihrer Schule:
+  - geänderte Noten sowie entfernte Fächer im Lernabschnitt,
+  - die Prognose (Abschlussempfehlung samt Ergebnistext, Prognose-Kennzeichen, Prüfungsordnung, ggf. Note im Lernbereich Naturwissenschaften).
+- Es werden keine Daten an andere Empfänger übertragen.
+- Alle geladenen Daten verbleiben ansonsten ausschließlich im Arbeitsspeicher Ihres Geräts.
+- Nach dem Schließen der App gehen alle geladenen Daten unwiderruflich verloren; auf dem SVWS-Server gespeicherte Änderungen bleiben dort erhalten.
 
 ## 4. Datenhaltung
 
