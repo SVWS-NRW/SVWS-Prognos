@@ -30,6 +30,7 @@ Benutzername und Passwort werden ausschließlich temporär im Arbeitsspeicher ge
 - Kein Tracking, keine Cookies, keine Drittserver.
 - Die Prognoseberechnung erfolgt vollständig clientseitig — es wird kein eigenes Backend betrieben.
 - Theme-Einstellung (Hell/Dunkel) wird im `localStorage` gespeichert — ohne Bezug zu Schüler- oder Zugangsdaten.
+- Server-URL und Schema der zuletzt erfolgreichen Verbindung werden im `localStorage` gespeichert, um das Login-Formular vorzubelegen — ohne Benutzername und Passwort.
 
 ## 5. Empfehlungen für Lehrkräfte
 

@@ -18,7 +18,22 @@
         </div>
         <div class="field">
           <label for="schema">Schema</label>
+          <div v-if="schemaListe.length > 0" class="select-wrap">
+            <select
+              id="schema-select"
+              class="p-inputtext p-component"
+              :value="selectWert"
+              :disabled="loading"
+              @change="onSchemaSelect(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="" disabled>Datenbank wählen …</option>
+              <option v-for="s in schemaListe" :key="s" :value="s">{{ s }}</option>
+              <option :value="MANUELL">Andere (manuell eingeben) …</option>
+            </select>
+            <i class="pi pi-chevron-down select-icon" aria-hidden="true" />
+          </div>
           <InputText
+            v-if="zeigeTextfeld"
             id="schema"
             v-model="form.schema"
             placeholder="schulname"
@@ -59,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { version } from '../../package.json'
 import { useRouter } from 'vue-router'
 import InputText from 'primevue/inputtext'
@@ -69,16 +84,92 @@ import Message from 'primevue/message'
 import { useAuthStore } from '@/stores/auth'
 import LegalFooter from '@/components/LegalFooter.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import { fetchSchemaList } from '@/utils/schemaList'
 
 const router = useRouter()
 const auth = useAuthStore()
 
+// Zuletzt verwendete Verbindung (nur URL und Schema, niemals Zugangsdaten)
+const STORAGE_KEY = 'svws-prognos-verbindung'
+
+function leseGespeicherteVerbindung(): { baseUrl?: string; schema?: string } {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    return {
+      baseUrl: typeof parsed?.baseUrl === 'string' ? parsed.baseUrl : undefined,
+      schema: typeof parsed?.schema === 'string' ? parsed.schema : undefined,
+    }
+  } catch {
+    return {}
+  }
+}
+
+const gespeichert = leseGespeicherteVerbindung()
+
 const form = ref({
-  baseUrl: import.meta.env.DEV ? (import.meta.env.VITE_SVWS_URL ?? '') : (window.SVWS_TOOLS_CONFIG?.serverUrl ?? ''),
-  schema: import.meta.env.DEV ? (import.meta.env.VITE_SVWS_SCHEMA ?? '') : (window.SVWS_TOOLS_CONFIG?.schema ?? ''),
+  baseUrl: (import.meta.env.DEV ? import.meta.env.VITE_SVWS_URL : window.SVWS_TOOLS_CONFIG?.serverUrl) || gespeichert.baseUrl || '',
+  schema: (import.meta.env.DEV ? import.meta.env.VITE_SVWS_SCHEMA : window.SVWS_TOOLS_CONFIG?.schema) || gespeichert.schema || '',
   username: import.meta.env.DEV ? (import.meta.env.VITE_SVWS_USERNAME ?? '') : '',
   password: import.meta.env.DEV ? (import.meta.env.VITE_SVWS_PASSWORD ?? '') : '',
 })
+
+// Schemaliste: automatisch laden, sobald die Server-URL erreichbar ist
+const MANUELL = '__manuell__'
+const SCHEMA_DEBOUNCE_MS = 600
+// Die App akzeptiert selbstsignierte Zertifikate des SVWS-Servers generell (siehe Electron/Dev-Proxy)
+const trustSelfSigned = ref(true)
+const schemaListe = ref<string[]>([])
+const manualMode = ref(false)
+let schemaTimer: ReturnType<typeof setTimeout> | null = null
+let schemaAbort: AbortController | null = null
+
+const wertInListe = computed(() => schemaListe.value.includes(form.value.schema))
+const zeigeTextfeld = computed(() => schemaListe.value.length === 0 || manualMode.value)
+const selectWert = computed(() => {
+  if (manualMode.value) return MANUELL
+  return wertInListe.value ? form.value.schema : ''
+})
+
+function onSchemaSelect(wert: string) {
+  if (wert === MANUELL) {
+    manualMode.value = true
+    form.value.schema = ''
+  } else {
+    manualMode.value = false
+    form.value.schema = wert
+  }
+}
+
+function schemaLadenAbbrechen() {
+  if (schemaTimer) clearTimeout(schemaTimer)
+  schemaTimer = null
+  schemaAbort?.abort()
+  schemaAbort = null
+}
+
+watch(
+  [() => form.value.baseUrl, trustSelfSigned],
+  ([url, trust]) => {
+    schemaLadenAbbrechen()
+    schemaListe.value = []
+    manualMode.value = false
+    if (!url.trim()) return
+    schemaTimer = setTimeout(async () => {
+      const ctrl = new AbortController()
+      schemaAbort = ctrl
+      const liste = await fetchSchemaList(url, trust, ctrl.signal)
+      if (ctrl.signal.aborted) return
+      schemaListe.value = liste
+      // Vorbelegter Wert, der nicht in der Liste steht: als manuelle Eingabe behandeln
+      if (liste.length > 0 && form.value.schema.trim() && !liste.includes(form.value.schema)) {
+        manualMode.value = true
+      }
+    }, SCHEMA_DEBOUNCE_MS)
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(schemaLadenAbbrechen)
 
 const loading = ref(false)
 const fehler = ref('')
@@ -88,6 +179,12 @@ async function handleConnect() {
   loading.value = true
   try {
     await auth.connect(form.value)
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ baseUrl: form.value.baseUrl, schema: form.value.schema })
+      )
+    } catch { /* ignore */ }
     router.push({ name: 'dashboard' })
   } catch (e) {
     fehler.value = 'Verbindung fehlgeschlagen. Bitte URL, Schema und Zugangsdaten prüfen.'
@@ -156,6 +253,27 @@ h1 {
 .field label {
   font-size: 0.875rem;
   font-weight: 500;
+}
+
+.select-wrap {
+  position: relative;
+}
+
+.select-wrap select {
+  width: 100%;
+  appearance: none;
+  padding-right: 2.25rem;
+  cursor: pointer;
+}
+
+.select-icon {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  pointer-events: none;
+  opacity: 0.7;
 }
 
 .field :deep(input),

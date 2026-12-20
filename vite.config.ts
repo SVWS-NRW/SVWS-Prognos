@@ -53,8 +53,56 @@ function dynamicProxy(): Plugin {
   }
 }
 
+// Dev-Proxy: Schemaliste (/config/db/schemata) serverseitig abrufen (kein CORS, optional selbstsigniert)
+function schemaListProxy(): Plugin {
+  return {
+    name: 'schema-list-proxy',
+    configureServer(server) {
+      server.middlewares.use('/api/svws/schemas', (req, res, next) => {
+        if (req.method !== 'POST') return next()
+        const chunks: Buffer[] = []
+        req.on('data', (c: Buffer) => chunks.push(c))
+        req.on('end', () => {
+          const fail = (status: number) => { res.writeHead(status); res.end() }
+          let target: URL
+          let trustSelfSigned = false
+          try {
+            const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+            target = new URL('/config/db/schemata', String(body.baseUrl))
+            if (target.protocol !== 'https:' && target.protocol !== 'http:') return fail(400)
+            trustSelfSigned = body.trustSelfSigned === true
+          } catch {
+            return fail(400)
+          }
+          const transport = target.protocol === 'https:' ? https : http
+          const proxyReq = transport.request(
+            {
+              hostname: target.hostname,
+              port: target.port || (target.protocol === 'https:' ? '443' : '80'),
+              path: target.pathname,
+              method: 'GET',
+              headers: { Accept: 'application/json' },
+              rejectUnauthorized: !trustSelfSigned,
+              timeout: 10_000,
+            },
+            (proxyRes) => {
+              res.writeHead(proxyRes.statusCode ?? 502, {
+                'Content-Type': proxyRes.headers['content-type'] ?? 'application/json',
+              })
+              proxyRes.pipe(res)
+            }
+          )
+          proxyReq.on('timeout', () => proxyReq.destroy())
+          proxyReq.on('error', () => { if (!res.headersSent) fail(502) })
+          proxyReq.end()
+        })
+      })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [vue(), removeModuleType(), dynamicProxy()],
+  plugins: [vue(), removeModuleType(), dynamicProxy(), schemaListProxy()],
   base: './',
   resolve: {
     alias: {
