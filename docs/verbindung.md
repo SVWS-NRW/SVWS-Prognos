@@ -54,7 +54,15 @@ Das Schema entspricht dem **Datenbank-Mandanten** Ihrer Schule auf dem SVWS-Serv
 
 **Beispiel:** `gesamtschule_musterstadt`
 
+**Auswahl aus der Liste:** Sobald Sie eine Server-URL eingetragen haben und der Server erreichbar ist, lädt die App automatisch die verfügbaren Datenbanken und zeigt sie als Auswahlliste (Pfeil-Symbol am rechten Rand) an. Wählen Sie dort Ihre Schule aus. Deaktivierte Schemata werden nicht angezeigt.
+
+**Manuelle Eingabe:** Steht Ihr Schema nicht in der Liste, wählen Sie am Ende der Liste **„Andere (manuell eingeben) …"**. Es erscheint ein Textfeld, in das Sie den Namen eintragen. Ist der Server nicht erreichbar oder liefert er keine Liste, wird direkt das Textfeld angezeigt.
+
 Wenden Sie sich bei Unklarheiten an Ihren SVWS-Administrator.
+
+---
+
+> **Zuletzt verwendet:** Server-URL und Schema der letzten erfolgreichen Verbindung werden beim nächsten Start vorbelegt. Benutzername und Passwort werden nie gespeichert.
 
 ---
 

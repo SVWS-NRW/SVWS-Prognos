@@ -41,7 +41,7 @@
    Beispiel: `https://svws.meine-schule.de` oder `https://10.0.0.5:8443`
 
 2. **Falsches Schema**  
-   Das Schema ist der Datenbankname Ihrer Schule auf dem SVWS-Server. Erfragen Sie den genauen Namen bei Ihrem SVWS-Administrator.
+   Das Schema ist der Datenbankname Ihrer Schule auf dem SVWS-Server. Wählen Sie es nach Eingabe der Server-URL aus der Liste aus. Erscheint keine Liste (Server nicht erreichbar) oder fehlt Ihre Schule, geben Sie den Namen über „Andere (manuell eingeben) …“ bzw. im Textfeld ein und erfragen ihn ggf. bei Ihrem SVWS-Administrator.
 
 3. **Falsches Passwort oder falscher Benutzername**  
    Prüfen Sie Ihre Zugangsdaten. Es sind dieselben Daten wie für den SVWS-WebClient.
